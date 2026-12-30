@@ -86,7 +86,8 @@ def main():
         else:
             belt_v_min, belt_v_max, belt_half_u = 0.44, 0.59, 0.24
     else:
-        belt_v_min, belt_v_max, belt_half_u = 0.445, 0.585, 0.235
+        # Positioned squarely on the shorts waistband / lower abs matching front_belt.jpg
+        belt_v_min, belt_v_max, belt_half_u = 0.490, 0.628, 0.235
         cyan = np.zeros((ch, cw), dtype=bool)
 
     belt_reg = (v_bot >= belt_v_min - 0.015) & (v_bot <= belt_v_max + 0.015) & (np.abs(u_norm - 0.5) <= belt_half_u + 0.02)

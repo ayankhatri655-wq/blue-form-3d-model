@@ -46,6 +46,8 @@ def parse_args():
                    help="projected=baked image belt, pro3d=real beveled 3D belt, hybrid=projected body + 3D 'BLUE' plaque")
     p.add_argument("--preserve-existing-tex", action="store_true",
                    help="Keep imported mesh textures/materials (e.g. from Hunyuan3DPaintPipeline)")
+    p.add_argument("--force-capsule-weights", action="store_true",
+                   help="Skip ARMATURE_AUTO and use strict region-aware capsule weights (prevents cross-gap bleed)")
     p.add_argument("--skip-bake", action="store_true", help="Skip baking if textures already exist")
     p.add_argument("--samples", type=int, default=28, help="Cycles CPU render samples for previews")
     p.add_argument("--render", action="store_true", help="Render verification PNGs + pose test")
@@ -1047,7 +1049,7 @@ def region_aware_fallback_weights(obj, arm_obj, landmarks, exclude_names=None):
     mod.use_vertex_groups = True
 
 
-def bind_and_verify_weights(obj, arm_obj, landmarks, exclude_names=None):
+def bind_and_verify_weights(obj, arm_obj, landmarks, exclude_names=None, force_capsule=False):
     exclude_names = set(exclude_names or ())
     deform_names = [b.name for b in arm_obj.data.bones if b.use_deform and b.name not in exclude_names]
     # Temporarily disable deform on excluded accessory bones (e.g. Belt) during ARMATURE_AUTO
@@ -1063,17 +1065,20 @@ def bind_and_verify_weights(obj, arm_obj, landmarks, exclude_names=None):
     bpy.context.view_layer.objects.active = arm_obj
 
     method = "ARMATURE_AUTO"
-    need_fallback = False
-    try:
-        bpy.ops.object.parent_set(type="ARMATURE_AUTO")
-        n_verts, unweighted, pct = compute_weight_stats(obj, deform_names)
-        log(f"ARMATURE_AUTO coverage: {pct:.2f}% ({unweighted}/{n_verts} unweighted).")
-        if unweighted > max(50, int(0.015 * n_verts)):
-            log("Heat weights left too many unweighted verts — switching to region-aware fallback.")
+    need_fallback = bool(force_capsule)
+    if not need_fallback:
+        try:
+            bpy.ops.object.parent_set(type="ARMATURE_AUTO")
+            n_verts, unweighted, pct = compute_weight_stats(obj, deform_names)
+            log(f"ARMATURE_AUTO coverage: {pct:.2f}% ({unweighted}/{n_verts} unweighted).")
+            if unweighted > max(50, int(0.015 * n_verts)):
+                log("Heat weights left too many unweighted verts — switching to region-aware fallback.")
+                need_fallback = True
+        except RuntimeError as exc:
+            log(f"ARMATURE_AUTO failed ({exc}) — using region-aware fallback.")
             need_fallback = True
-    except RuntimeError as exc:
-        log(f"ARMATURE_AUTO failed ({exc}) — using region-aware fallback.")
-        need_fallback = True
+    else:
+        log("Using strict region-aware capsule weights (--force-capsule-weights).")
 
     if need_fallback:
         method = "REGION_AWARE_CAPSULE_FALLBACK"
@@ -1785,7 +1790,9 @@ def main():
 
     arm_obj = build_armature(landmarks, mixamo=args.mixamo_names, include_root=(not args.no_root))
     belt_bname = bone_name("Belt", args.mixamo_names)
-    audit = bind_and_verify_weights(obj, arm_obj, landmarks, exclude_names={belt_bname})
+    audit = bind_and_verify_weights(
+        obj, arm_obj, landmarks, exclude_names={belt_bname}, force_capsule=args.force_capsule_weights
+    )
     audit["belt_mode"] = args.belt_mode
 
     mesh_objs = [obj]

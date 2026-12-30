@@ -41,6 +41,7 @@ jobs:
             --tex-dir proj_textures \
             --out-dir blue_form_out \
             --belt-mode pro3d \
+            --force-capsule-weights \
             --target-tris 55000 \
             --smooth-iters 3 \
             --tex-size 2048 \
