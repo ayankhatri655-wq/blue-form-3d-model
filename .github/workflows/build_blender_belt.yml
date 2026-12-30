@@ -1,0 +1,74 @@
+name: Build Rigged Blue Form Belt 3D Model
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/build_blender_belt.yml"
+      - "scripts/prepare_projection_textures.py"
+
+jobs:
+  build-rigged-belt:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Blender 4.2.0 LTS + Python deps
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libegl1 libgl1 libxfixes3 libxi6 libxkbcommon0 libxrender1 libxxf86vm1 libsm6 libice6 xz-utils fonts-dejavu-core
+          wget -q https://download.blender.org/release/Blender4.2/blender-4.2.0-linux-x64.tar.xz -O /tmp/blender.tar.xz
+          mkdir -p /tmp/blender
+          tar -xf /tmp/blender.tar.xz -C /tmp/blender --strip-components=1
+          rm -f /tmp/blender.tar.xz
+          python3 -m pip install -q pillow numpy scipy
+          /tmp/blender/blender --version
+
+      - name: Prepare bleed-padded projection textures
+        run: |
+          python3 scripts/prepare_projection_textures.py \
+            --front refs/front.jpg \
+            --turnaround refs/turnaround.jpg \
+            --belt-mode pro3d \
+            --out-dir proj_textures
+
+      - name: Build Pro 3D BLUE Belt + 24-Bone Rig + Renders + Exports in Blender 4.2
+        run: |
+          /tmp/blender/blender --background --python-exit-code 1 \
+            --python scripts/blender_build_and_rig_belt.py -- \
+            --input models/blue_form_hunyuan3d.glb \
+            --tex-dir proj_textures \
+            --out-dir blue_form_out \
+            --belt-mode pro3d \
+            --target-tris 55000 \
+            --smooth-iters 3 \
+            --tex-size 2048 \
+            --samples 24 \
+            --render
+
+      - name: Composite X-Ray skeleton overlay & zip bundle
+        run: |
+          python3 -c "
+          import os
+          from PIL import Image
+          r = 'blue_form_out/renders'
+          p, s, x = f'{r}/render_rig_pose_test.png', f'{r}/render_skeleton_pose.png', f'{r}/render_xray_skeleton_pose.png'
+          if os.path.exists(p) and os.path.exists(s):
+              base = Image.blend(Image.open(p).convert('RGBA'), Image.new('RGBA', Image.open(p).size, (10,14,24,255)), 0.35)
+              Image.alpha_composite(base, Image.open(s).convert('RGBA')).convert('RGB').save(x)
+          "
+          cd blue_form_out && zip -r ../blue_form_belt_3d_rigged_bundle.zip .
+
+      - name: Upload rigged 3D bundle artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: blue-form-belt-3d-rigged
+          if-no-files-found: error
+          path: |
+            blue_form_belt_3d_rigged_bundle.zip
+            blue_form_out/blue_form_belt_rigged.blend
+            blue_form_out/blue_form_belt_rigged.glb
+            blue_form_out/blue_form_belt_rigged.fbx
+            blue_form_out/rig_audit.json
+            blue_form_out/renders/*.png
