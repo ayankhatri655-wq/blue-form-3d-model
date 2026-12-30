@@ -14,6 +14,29 @@ def bleed_pad(arr_rgb, mask):
     return arr_rgb[idx[0], idx[1]]
 
 
+def strip_outer_ink_for_bleed(arr_rgb, mask, band_px=12, dark_lum=65.0):
+    """
+    Remove the thick dark comic outline right along the outer silhouette edge so
+    bleed_pad fills side-facing 3D polygons with real blue skin / grey shorts
+    instead of stretching a black stripe down the entire side profile!
+    Interior muscle lines (pecs, abs, seams) stay 100% intact.
+    """
+    dist_in = ndimage.distance_transform_edt(mask)
+    lum = (
+        0.299 * arr_rgb[:, :, 0].astype(np.float32)
+        + 0.587 * arr_rgb[:, :, 1].astype(np.float32)
+        + 0.114 * arr_rgb[:, :, 2].astype(np.float32)
+    )
+    outer_band = mask & (dist_in <= band_px)
+    # Remove any dark outline pixel in the outer border band (and outermost 2px rim unconditionally)
+    bad = (mask & (dist_in <= 2.5)) | (outer_band & (lum < dark_lum))
+    clean_mask = mask & (~bad)
+    # Safety: never erase more than 35% of the silhouette
+    if clean_mask.sum() < 0.65 * mask.sum():
+        clean_mask = mask
+    return bleed_pad(arr_rgb, clean_mask)
+
+
 def cream_cut(rgb_arr, protect_belt=False, thresh=28, erode_px=1):
     h, w, _ = rgb_arr.shape
     corners = np.concatenate([
@@ -60,7 +83,7 @@ def main():
     crop_rgb = f_rgb[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
     crop_m = f_mask[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
     ch, cw, _ = crop_rgb.shape
-    front_albedo = bleed_pad(crop_rgb, crop_m)
+    front_albedo = strip_outer_ink_for_bleed(crop_rgb, crop_m, band_px=14, dark_lum=68.0)
 
     cr = front_albedo[:, :, 0].astype(np.float32)
     cg = front_albedo[:, :, 1].astype(np.float32)
@@ -122,7 +145,7 @@ def main():
     bm_ys, bm_xs = np.where(bm)
     b_crop_rgb = sub[bm_ys.min():bm_ys.max() + 1, bm_xs.min():bm_xs.max() + 1]
     b_crop_m = bm[bm_ys.min():bm_ys.max() + 1, bm_xs.min():bm_xs.max() + 1]
-    back_bleed = bleed_pad(b_crop_rgb, b_crop_m)
+    back_bleed = strip_outer_ink_for_bleed(b_crop_rgb, b_crop_m, band_px=14, dark_lum=68.0)
     back_body = np.array(Image.fromarray(back_bleed, "RGB").resize((cw, ch), Image.LANCZOS), dtype=np.uint8)
 
     back_orm = np.zeros((ch, cw, 3), dtype=np.uint8)
