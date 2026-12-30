@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Blue Form Science — 3D Model Viewer</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: radial-gradient(circle at 50% 35%, #1c2840 0%, #0d1320 100%);
+      color: #f0f4ff;
+      font-family: system-ui, -apple-system, sans-serif;
+      overflow: hidden;
+      height: 100vh;
+    }
+    #hud {
+      position: fixed;
+      top: 14px;
+      left: 14px;
+      z-index: 10;
+      background: rgba(12, 18, 30, 0.72);
+      border: 1px solid rgba(255,255,255,0.12);
+      backdrop-filter: blur(8px);
+      padding: 12px 14px;
+      border-radius: 12px;
+      max-width: 280px;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+    #hud h1 { font-size: 15px; margin-bottom: 4px; color: #5ca2ff; }
+    #hud .controls { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+    button, label.btn {
+      background: #1b6fe8;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    button.sec { background: #2d3748; }
+    input[type="file"] { display: none; }
+    #status { margin-top: 6px; color: #9db4d8; font-size: 12px; }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="hud">
+    <h1>Blue Form Science — 3D</h1>
+    <div>Drag to orbit · Scroll to zoom · Right-drag to pan</div>
+    <div class="controls">
+      <button id="btnReset">Reset View</button>
+      <button id="btnWire" class="sec">Wireframe</button>
+      <button id="btnSpin" class="sec">Auto-Rotate</button>
+      <label class="btn sec">Load GLB<input id="fileInput" type="file" accept=".glb,.gltf" /></label>
+    </div>
+    <div id="status">Loading models/blue_form_character.glb…</div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+    const status = document.getElementById('status');
+    const scene = new THREE.Scene();
+
+    const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.05, 50);
+    camera.position.set(1.4, 1.25, 3.2);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.setSize(innerWidth, innerHeight);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.1;
+    document.body.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.target.set(0, 0.92, 0);
+    controls.enableDamping = true;
+    controls.autoRotate = false;
+    controls.update();
+
+    // Studio 3-point lighting
+    scene.add(new THREE.HemisphereLight(0xbcd6ff, 0x202736, 0.85));
+    const key = new THREE.DirectionalLight(0xfff6e8, 2.2);
+    key.position.set(3, 5, 4);
+    scene.add(key);
+    const rim = new THREE.DirectionalLight(0x6daeff, 1.3);
+    rim.position.set(-3, 3, -3);
+    scene.add(rim);
+
+    // Subtle ground grid
+    const grid = new THREE.GridHelper(4, 16, 0x3b4d6b, 0x1f2a3d);
+    scene.add(grid);
+
+    let currentRoot = null;
+    let wireframe = false;
+    const loader = new GLTFLoader();
+
+    function setModel(root, label) {
+      if (currentRoot) scene.remove(currentRoot);
+      currentRoot = root;
+      scene.add(root);
+      let tris = 0;
+      root.traverse(obj => {
+        if (obj.isMesh) {
+          const g = obj.geometry;
+          tris += (g.index ? g.index.count : g.attributes.position.count) / 3;
+        }
+      });
+      status.textContent = `${label} · ${Math.round(tris).toLocaleString()} tris`;
+    }
+
+    loader.load(
+      '../models/blue_form_character.glb',
+      gltf => setModel(gltf.scene, 'Loaded blue_form_character.glb'),
+      undefined,
+      () => { status.textContent = 'Run a local server or click "Load GLB" to open a file.'; }
+    );
+
+    document.getElementById('btnReset').onclick = () => {
+      camera.position.set(1.4, 1.25, 3.2);
+      controls.target.set(0, 0.92, 0);
+      controls.update();
+    };
+    document.getElementById('btnWire').onclick = () => {
+      wireframe = !wireframe;
+      if (!currentRoot) return;
+      currentRoot.traverse(o => { if (o.isMesh && o.material) o.material.wireframe = wireframe; });
+    };
+    document.getElementById('btnSpin').onclick = () => {
+      controls.autoRotate = !controls.autoRotate;
+    };
+    document.getElementById('fileInput').onchange = e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const url = URL.createObjectURL(file);
+      loader.load(url, gltf => {
+        setModel(gltf.scene, `Loaded ${file.name}`);
+        URL.revokeObjectURL(url);
+      });
+    };
+
+    window.addEventListener('resize', () => {
+      camera.aspect = innerWidth / innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(innerWidth, innerHeight);
+    });
+
+    (function animate() {
+      requestAnimationFrame(animate);
+      controls.update();
+      renderer.render(scene, camera);
+    })();
+  </script>
+</body>
+</html>

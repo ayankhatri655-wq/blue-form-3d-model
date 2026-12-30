@@ -1,0 +1,41 @@
+# Blue Form Science Character Materials
+
+newmtl BlueSkin
+Kd 0.10588 0.43529 0.90980
+Ka 0.01906 0.07835 0.16376
+Ks 0.350 0.350 0.350
+Ns 69.60
+Pr 0.420
+Pm 0.020
+d 1.0
+illum 2
+
+newmtl CompressionShorts
+Kd 0.30196 0.31765 0.34510
+Ka 0.05435 0.05718 0.06212
+Ks 0.100 0.100 0.100
+Ns 26.40
+Pr 0.780
+Pm 0.000
+d 1.0
+illum 2
+
+newmtl ShortsBand
+Kd 0.20392 0.21961 0.24706
+Ka 0.03671 0.03953 0.04447
+Ks 0.100 0.100 0.100
+Ns 31.20
+Pr 0.740
+Pm 0.000
+d 1.0
+illum 2
+
+newmtl WristWraps
+Kd 0.25098 0.26667 0.29412
+Ka 0.04518 0.04800 0.05294
+Ks 0.100 0.100 0.100
+Ns 30.00
+Pr 0.750
+Pm 0.000
+d 1.0
+illum 2
