@@ -1,0 +1,1142 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+  <title>Blue Form Science — 9:16 Animation Studio</title>
+  <style>
+    :root {
+      --bg: #050a14;
+      --panel: rgba(9, 18, 34, 0.88);
+      --border: rgba(74, 158, 255, 0.24);
+      --accent: #1b8cff;
+      --cyan: #00e0ff;
+      --text: #eef4ff;
+      --muted: #8ea9d4;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      background: radial-gradient(circle at 50% 25%, #11223d 0%, #050a14 70%);
+      color: var(--text);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    .app {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      padding: 12px;
+      max-width: 1120px;
+      margin: 0 auto;
+    }
+    @media (min-width: 820px) {
+      .app {
+        flex-direction: row;
+        align-items: flex-start;
+        justify-content: center;
+        padding: 18px;
+        gap: 20px;
+      }
+    }
+    .stage-wrap {
+      position: relative;
+      width: min(92vw, 390px);
+      aspect-ratio: 9 / 16;
+      border-radius: 18px;
+      overflow: hidden;
+      border: 1.5px solid var(--border);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65), 0 0 36px rgba(0, 140, 255, 0.16);
+      background: #060d1b;
+      flex-shrink: 0;
+    }
+    #outputCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+    }
+    .rec-badge {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      background: rgba(220, 38, 38, 0.92);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      padding: 4px 10px;
+      border-radius: 999px;
+      display: none;
+      align-items: center;
+      gap: 6px;
+      z-index: 5;
+    }
+    .rec-badge.active { display: flex; }
+    .rec-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #fff;
+      animation: pulse 0.9s infinite;
+    }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
+
+    .panel {
+      width: min(92vw, 420px);
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+      backdrop-filter: blur(12px);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .brand {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      padding-bottom: 8px;
+    }
+    .brand h1 {
+      font-size: 16px;
+      font-weight: 800;
+      background: linear-gradient(90deg, #60b8ff, #00e0ff);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .brand span {
+      font-size: 11px;
+      color: var(--cyan);
+      background: rgba(0, 224, 255, 0.12);
+      border: 1px solid rgba(0, 224, 255, 0.25);
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+    .section-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+    }
+    .grid.cols3 { grid-template-columns: repeat(3, 1fr); }
+    button, label.btn {
+      background: #142642;
+      color: var(--text);
+      border: 1px solid rgba(96, 175, 255, 0.2);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: center;
+      transition: transform 0.1s ease, background 0.15s ease, border-color 0.15s ease;
+      user-select: none;
+    }
+    button:active, label.btn:active { transform: scale(0.97); }
+    button.active {
+      background: linear-gradient(135deg, #0d6efd, #00b8d9);
+      border-color: #66e6ff;
+      color: #fff;
+      box-shadow: 0 0 16px rgba(0, 195, 255, 0.28);
+    }
+    button.rec {
+      background: linear-gradient(135deg, #dc2626, #ef4444);
+      border-color: #fca5a5;
+      color: #fff;
+      font-weight: 700;
+    }
+    button.rec.stop {
+      background: linear-gradient(135deg, #f59e0b, #d97706);
+      border-color: #fde68a;
+    }
+    input[type="file"] { display: none; }
+    input[type="text"], select {
+      width: 100%;
+      background: #0a1526;
+      color: var(--text);
+      border: 1px solid rgba(96, 175, 255, 0.24);
+      border-radius: 9px;
+      padding: 8px 10px;
+      font-size: 12.5px;
+      outline: none;
+    }
+    input[type="text"]:focus { border-color: var(--cyan); }
+    .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 6px; }
+    .field label { font-size: 11px; color: var(--muted); }
+    .toggles {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .toggles button { flex: 1 1 30%; font-size: 11.5px; padding: 6px 8px; }
+    .row { display: flex; gap: 6px; align-items: center; }
+    .row > * { flex: 1; }
+    #status {
+      font-size: 11.5px;
+      color: #9ec5ff;
+      background: rgba(10, 22, 42, 0.9);
+      border: 1px solid rgba(96, 175, 255, 0.16);
+      border-radius: 10px;
+      padding: 8px 10px;
+      line-height: 1.4;
+      word-break: break-word;
+    }
+    .hint {
+      font-size: 11px;
+      color: var(--muted);
+      line-height: 1.35;
+    }
+    .hidden { display: none !important; }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div class="app">
+    <div class="stage-wrap">
+      <div id="recBadge" class="rec-badge"><span class="rec-dot"></span><span id="recTimer">REC 0.0s</span></div>
+      <canvas id="outputCanvas" width="720" height="1280"></canvas>
+    </div>
+
+    <div class="panel">
+      <div class="brand">
+        <h1>Blue Form Science Studio</h1>
+        <span>9:16 SHORTS</span>
+      </div>
+
+      <div>
+        <div class="section-title">1. Animation Preset</div>
+        <div class="grid cols3" id="presetGrid">
+          <button data-preset="hook" class="active">Hook Zoom</button>
+          <button data-preset="scan">360° Scan</button>
+          <button data-preset="chest">Chest & Delts</button>
+          <button data-preset="arms">Biceps & Arms</button>
+          <button data-preset="back">Back & Lats</button>
+          <button data-preset="legs">Legs & Quads</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="section-title">2. Visual Effects</div>
+        <div class="toggles">
+          <button id="tglToon" class="active">Toon Look</button>
+          <button id="tglOutline" class="active">Ink Outline</button>
+          <button id="tglScanner" class="active">Scan Ring</button>
+          <button id="tglGlow" class="active">Muscle Glow</button>
+          <button id="tglText" class="active">Shorts Text</button>
+          <button id="tglParticles" class="active">Particles</button>
+          <button id="tglWatermark" class="active">@Watermark</button>
+          <button id="tglWire">Wireframe</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="section-title">3. Shorts Text Overlay (Baked Into Video)</div>
+        <div class="field">
+          <label>Hook Headline</label>
+          <input id="inpHook" type="text" value="DARD NAHI HUA = WORKOUT BEKAR?" maxlength="48" />
+        </div>
+        <div class="field">
+          <label>Sub-Caption / Science Point</label>
+          <input id="inpSub" type="text" value="Muscle soreness ≠ hypertrophy. Tension wins." maxlength="64" />
+        </div>
+        <div class="field">
+          <label>Callout Label</label>
+          <input id="inpCallout" type="text" value="TARGET MUSCLE" maxlength="28" />
+        </div>
+      </div>
+
+      <div id="clipSection" class="hidden">
+        <div class="section-title">Rigged Model Animation Clip</div>
+        <select id="clipSelect"></select>
+      </div>
+
+      <div>
+        <div class="section-title">4. Export 9:16 Video</div>
+        <div class="row">
+          <button id="btnPlayPause">Pause</button>
+          <button id="btnRecord5" class="rec">Rec 5s</button>
+          <button id="btnRecord10" class="rec">Rec 10s</button>
+        </div>
+        <div id="downloadArea" style="margin-top:6px;"></div>
+      </div>
+
+      <div>
+        <div class="section-title">5. Model Source</div>
+        <div class="grid cols3">
+          <button id="btnLoadHunyuan" class="active">Hunyuan3D</button>
+          <button id="btnLoadBase">Base Mesh</button>
+          <label class="btn">Load GLB<input id="fileInput" type="file" accept=".glb,.gltf" /></label>
+        </div>
+        <div class="hint" style="margin-top:6px;">
+          Drop any <b>Mixamo-rigged .glb</b> with <b>Load GLB</b> — built-in animations auto-play!
+        </div>
+      </div>
+
+      <div id="status">Loading blue_form_hunyuan3d.glb…</div>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+    // Logical 9:16 recording resolution (crisp & smooth on mobile GPUs)
+    const OUT_W = 720;
+    const OUT_H = 1280;
+
+    const outputCanvas = document.getElementById('outputCanvas');
+    outputCanvas.width = OUT_W;
+    outputCanvas.height = OUT_H;
+    const ctx = outputCanvas.getContext('2d');
+
+    // Offscreen WebGL canvas rendered by Three.js
+    const glCanvas = document.createElement('canvas');
+    glCanvas.width = OUT_W;
+    glCanvas.height = OUT_H;
+
+    const renderer = new THREE.WebGLRenderer({ canvas: glCanvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
+    renderer.setPixelRatio(1);
+    renderer.setSize(OUT_W, OUT_H, false);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.18;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(36, OUT_W / OUT_H, 0.05, 40);
+
+    // Blue Form Science studio lighting
+    scene.add(new THREE.HemisphereLight(0x8ec5ff, 0x0b162c, 0.95));
+    const keyLight = new THREE.DirectionalLight(0xf3f8ff, 2.3);
+    keyLight.position.set(2.4, 4.2, 3.6);
+    scene.add(keyLight);
+
+    const rimCyan = new THREE.DirectionalLight(0x00d9ff, 2.4);
+    rimCyan.position.set(-2.6, 2.8, -2.5);
+    scene.add(rimCyan);
+
+    const rimBlue = new THREE.DirectionalLight(0x1b6fe8, 1.5);
+    rimBlue.position.set(2.5, 1.5, -2.8);
+    scene.add(rimBlue);
+
+    // Studio floor platform & concentric rings
+    const stageGroup = new THREE.Group();
+    const floorMat = new THREE.MeshStandardMaterial({
+      color: 0x081326,
+      metalness: 0.72,
+      roughness: 0.28
+    });
+    const floor = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.62, 0.08, 64), floorMat);
+    floor.position.y = -0.04;
+    stageGroup.add(floor);
+
+    const ringGeo1 = new THREE.RingGeometry(0.68, 0.71, 64);
+    const ringMat1 = new THREE.MeshBasicMaterial({ color: 0x00d9ff, transparent: true, opacity: 0.65, side: THREE.DoubleSide });
+    const ring1 = new THREE.Mesh(ringGeo1, ringMat1);
+    ring1.rotation.x = -Math.PI / 2;
+    ring1.position.y = 0.002;
+    stageGroup.add(ring1);
+
+    const ringGeo2 = new THREE.RingGeometry(1.02, 1.045, 64);
+    const ringMat2 = new THREE.MeshBasicMaterial({ color: 0x1b8cff, transparent: true, opacity: 0.45, side: THREE.DoubleSide });
+    const ring2 = new THREE.Mesh(ringGeo2, ringMat2);
+    ring2.rotation.x = -Math.PI / 2;
+    ring2.position.y = 0.002;
+    stageGroup.add(ring2);
+
+    const grid = new THREE.GridHelper(3.4, 16, 0x1e5c9e, 0x0d2140);
+    grid.position.y = 0.001;
+    stageGroup.add(grid);
+    scene.add(stageGroup);
+
+    // Sweeping hologram scan ring
+    const scanRing = new THREE.Mesh(
+      new THREE.TorusGeometry(0.56, 0.011, 12, 80),
+      new THREE.MeshBasicMaterial({ color: 0x00f0ff, transparent: true, opacity: 0.85 })
+    );
+    scanRing.rotation.x = Math.PI / 2;
+    scene.add(scanRing);
+
+    const scanHalo = new THREE.Mesh(
+      new THREE.RingGeometry(0.46, 0.66, 64),
+      new THREE.MeshBasicMaterial({ color: 0x00b7ff, transparent: true, opacity: 0.16, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    scanHalo.rotation.x = -Math.PI / 2;
+    scanRing.add(scanHalo);
+
+    // Muscle highlight marker (glowing ring + core sphere)
+    const glowGroup = new THREE.Group();
+    const glowRing = new THREE.Mesh(
+      new THREE.TorusGeometry(0.16, 0.012, 12, 48),
+      new THREE.MeshBasicMaterial({ color: 0x00f0ff, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    const glowCore = new THREE.Mesh(
+      new THREE.SphereGeometry(0.11, 24, 24),
+      new THREE.MeshBasicMaterial({ color: 0x1b9bff, transparent: true, opacity: 0.24, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    glowGroup.add(glowRing, glowCore);
+    scene.add(glowGroup);
+
+    // Floating energy particles
+    const pCount = 90;
+    const pPos = new Float32Array(pCount * 3);
+    const pSpeed = new Float32Array(pCount);
+    for (let i = 0; i < pCount; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const r = 0.55 + Math.random() * 1.4;
+      pPos[i * 3] = Math.cos(a) * r;
+      pPos[i * 3 + 1] = Math.random() * 2.4;
+      pPos[i * 3 + 2] = Math.sin(a) * r;
+      pSpeed[i] = 0.12 + Math.random() * 0.22;
+    }
+    const pGeo = new THREE.BufferGeometry();
+    pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+    const particles = new THREE.Points(
+      pGeo,
+      new THREE.PointsMaterial({ color: 0x4ad8ff, size: 0.025, transparent: true, opacity: 0.65, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    scene.add(particles);
+
+    // Presets definition
+    const PRESETS = {
+      hook: {
+        duration: 5,
+        label: 'FULL BODY FORM',
+        glowPos: new THREE.Vector3(0, 1.32, 0.15),
+        update(t, cam, target) {
+          const p = (t % 5) / 5;
+          const ease = 1 - Math.pow(1 - Math.min(p * 1.35, 1), 3);
+          const angle = Math.sin(t * 0.7) * 0.34;
+          const dist = 4.35 - ease * 1.35;
+          const y = 0.68 + ease * 0.42;
+          cam.position.set(Math.sin(angle) * dist, y, Math.cos(angle) * dist);
+          target.set(0, 0.96, 0);
+        }
+      },
+      scan: {
+        duration: 8,
+        label: 'BIOMECHANICS SCAN',
+        glowPos: new THREE.Vector3(0, 1.24, 0.14),
+        update(t, cam, target) {
+          const angle = t * 0.785;
+          cam.position.set(Math.sin(angle) * 3.35, 1.15 + Math.sin(t * 0.6) * 0.16, Math.cos(angle) * 3.35);
+          target.set(0, 0.94, 0);
+        }
+      },
+      chest: {
+        duration: 6,
+        label: 'CHEST & DELTOIDS',
+        glowPos: new THREE.Vector3(0.08, 1.34, 0.17),
+        update(t, cam, target) {
+          const angle = Math.sin(t * 0.85) * 0.58;
+          const dist = 2.05 + Math.sin(t * 0.5) * 0.12;
+          cam.position.set(Math.sin(angle) * dist, 1.42, Math.cos(angle) * dist);
+          target.set(0, 1.30, 0);
+        }
+      },
+      arms: {
+        duration: 6,
+        label: 'BICEPS & BRACHIALIS',
+        glowPos: new THREE.Vector3(0.32, 1.18, 0.08),
+        update(t, cam, target) {
+          const angle = 0.85 + Math.sin(t * 0.9) * 0.42;
+          const dist = 2.15;
+          cam.position.set(Math.sin(angle) * dist, 1.25, Math.cos(angle) * dist);
+          target.set(0.18, 1.16, 0);
+        }
+      },
+      back: {
+        duration: 6,
+        label: 'LATS & V-TAPER',
+        glowPos: new THREE.Vector3(0, 1.30, -0.16),
+        update(t, cam, target) {
+          const angle = Math.PI + Math.sin(t * 0.75) * 0.55;
+          const dist = 2.35;
+          cam.position.set(Math.sin(angle) * dist, 1.34, Math.cos(angle) * dist);
+          target.set(0, 1.22, 0);
+        }
+      },
+      legs: {
+        duration: 6,
+        label: 'QUADS & GLUTES',
+        glowPos: new THREE.Vector3(0.11, 0.56, 0.13),
+        update(t, cam, target) {
+          const angle = Math.sin(t * 0.75) * 0.65;
+          const dist = 2.25;
+          cam.position.set(Math.sin(angle) * dist, 0.52, Math.cos(angle) * dist);
+          target.set(0, 0.52, 0);
+        }
+      }
+    };
+
+    // State
+    let state = {
+      preset: 'hook',
+      playing: true,
+      toon: true,
+      outline: true,
+      scanner: true,
+      glow: true,
+      text: true,
+      particles: true,
+      watermark: true,
+      wireframe: false,
+      time: 0,
+      userYawOffset: 0
+    };
+
+    let currentRoot = null;
+    let modelMeshes = [];
+    let outlineMeshes = [];
+    let mixer = null;
+    let actions = [];
+    const loader = new GLTFLoader();
+    const statusEl = document.getElementById('status');
+    const clipSection = document.getElementById('clipSection');
+    const clipSelect = document.getElementById('clipSelect');
+    const targetVec = new THREE.Vector3(0, 0.94, 0);
+
+    // Build exact Blue Form Science comic/cel ShaderMaterial matching the reference image
+    function createBlueFormToonMaterial(bounds) {
+      const size = new THREE.Vector3();
+      const center = new THREE.Vector3();
+      bounds.getSize(size);
+      bounds.getCenter(center);
+
+      return new THREE.ShaderMaterial({
+        uniforms: {
+          uMinY: { value: bounds.min.y },
+          uHeight: { value: Math.max(size.y, 0.0001) },
+          uCenterX: { value: center.x },
+          uLightDir: { value: new THREE.Vector3(0.45, 0.65, 0.72).normalize() },
+          uSkinBase: { value: new THREE.Color(0x1e75f5) },
+          uSkinLight: { value: new THREE.Color(0x3b92ff) },
+          uSkinDark: { value: new THREE.Color(0x104ec2) },
+          uShortsBase: { value: new THREE.Color(0x52565f) },
+          uShortsLight: { value: new THREE.Color(0x6b707a) },
+          uShortsDark: { value: new THREE.Color(0x343840) },
+          uBandColor: { value: new THREE.Color(0x383c44) },
+          uWrapColor: { value: new THREE.Color(0x454952) },
+          uInkColor: { value: new THREE.Color(0x09111f) }
+        },
+        vertexShader: `
+          varying vec3 vObjPos;
+          varying vec3 vWorldNormal;
+          varying vec3 vViewDir;
+          void main() {
+            vObjPos = position;
+            vec4 worldPos = modelMatrix * vec4(position, 1.0);
+            vWorldNormal = normalize(mat3(modelMatrix) * normal);
+            vViewDir = normalize(cameraPosition - worldPos.xyz);
+            gl_Position = projectionMatrix * viewMatrix * worldPos;
+          }
+        `,
+        fragmentShader: `
+          uniform float uMinY;
+          uniform float uHeight;
+          uniform float uCenterX;
+          uniform vec3 uLightDir;
+          uniform vec3 uSkinBase;
+          uniform vec3 uSkinLight;
+          uniform vec3 uSkinDark;
+          uniform vec3 uShortsBase;
+          uniform vec3 uShortsLight;
+          uniform vec3 uShortsDark;
+          uniform vec3 uBandColor;
+          uniform vec3 uWrapColor;
+          uniform vec3 uInkColor;
+          varying vec3 vObjPos;
+          varying vec3 vWorldNormal;
+          varying vec3 vViewDir;
+
+          void main() {
+            float yn = (vObjPos.y - uMinY) / uHeight;
+            float ax = abs(vObjPos.x - uCenterX) / uHeight;
+
+            // Default: Vivid Blue Form Science skin
+            vec3 cBase = uSkinBase;
+            vec3 cLight = uSkinLight;
+            vec3 cDark = uSkinDark;
+            float inkLine = 0.0;
+
+            bool isTorsoOrLeg = ax < 0.132;
+            bool isShorts = isTorsoOrLeg && yn >= 0.255 && yn <= 0.555;
+            bool isWaistband = isTorsoOrLeg && yn >= 0.532 && yn <= 0.555;
+            bool isKneeSeam = isTorsoOrLeg && yn >= 0.352 && yn <= 0.362;
+            bool isLowerCuff = isTorsoOrLeg && yn >= 0.255 && yn <= 0.270;
+            bool isWristWrap = !isTorsoOrLeg && yn >= 0.492 && yn <= 0.530;
+
+            if (isShorts) {
+              cBase = uShortsBase;
+              cLight = uShortsLight;
+              cDark = uShortsDark;
+            }
+            if (isWaistband || isKneeSeam || isLowerCuff) {
+              cBase = uBandColor;
+              cLight = uBandColor * 1.18;
+              cDark = uBandColor * 0.62;
+            }
+            if (isWristWrap) {
+              cBase = uWrapColor;
+              cLight = uWrapColor * 1.22;
+              cDark = uWrapColor * 0.62;
+            }
+
+            // Crisp comic ink seam lines matching reference illustration
+            if (isTorsoOrLeg) {
+              if (abs(yn - 0.555) < 0.0028 || abs(yn - 0.532) < 0.0022 ||
+                  abs(yn - 0.362) < 0.0022 || abs(yn - 0.352) < 0.0022 ||
+                  abs(yn - 0.270) < 0.0020 || abs(yn - 0.255) < 0.0028) {
+                inkLine = 1.0;
+              }
+            } else {
+              if (abs(yn - 0.530) < 0.0025 || abs(yn - 0.492) < 0.0025) {
+                inkLine = 1.0;
+              }
+            }
+
+            // 3-band comic cel shading
+            vec3 N = normalize(vWorldNormal);
+            vec3 V = normalize(vViewDir);
+            float ndl = dot(N, normalize(uLightDir));
+
+            vec3 col = cBase;
+            if (ndl > 0.52) col = cLight;
+            else if (ndl < 0.10) col = cDark;
+
+            // Crevice / muscle-line darkening using crisp silhouette-facing grazing angle
+            float ndv = max(dot(N, V), 0.0);
+            float innerInk = 1.0 - smoothstep(0.18, 0.27, ndv);
+            col = mix(col, uInkColor, max(inkLine * 0.92, innerInk * 0.85));
+
+            gl_FragColor = vec4(col, 1.0);
+          }
+        `
+      });
+    }
+
+    // Subtle inverted-hull black ink outline for bold comic silhouette
+    function createOutlineMaterial(thickness) {
+      return new THREE.ShaderMaterial({
+        side: THREE.BackSide,
+        uniforms: {
+          uThickness: { value: thickness },
+          uColor: { value: new THREE.Color(0x060b14) }
+        },
+        vertexShader: `
+          uniform float uThickness;
+          void main() {
+            vec3 displaced = position + normalize(normal) * uThickness;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(displaced, 1.0);
+          }
+        `,
+        fragmentShader: `
+          uniform vec3 uColor;
+          void main() {
+            gl_FragColor = vec4(uColor, 1.0);
+          }
+        `
+      });
+    }
+
+    function applyAppearance() {
+      modelMeshes.forEach(entry => {
+        entry.mesh.material = state.toon ? entry.toonMat : entry.origMat;
+        if (entry.mesh.material && 'wireframe' in entry.mesh.material) {
+          entry.mesh.material.wireframe = state.wireframe;
+        }
+      });
+      outlineMeshes.forEach(m => { m.visible = state.outline; });
+    }
+
+    function normalizeAndSetModel(gltf, label) {
+      if (currentRoot) scene.remove(currentRoot);
+      if (mixer) { mixer.stopAllAction(); mixer = null; }
+      actions = [];
+      modelMeshes = [];
+      outlineMeshes = [];
+
+      const root = gltf.scene;
+      // Measure & normalize to 1.82m tall grounded at Y=0
+      const box = new THREE.Box3().setFromObject(root);
+      const size = new THREE.Vector3();
+      const center = new THREE.Vector3();
+      box.getSize(size);
+      box.getCenter(center);
+
+      const scale = size.y > 0.0001 ? 1.82 / size.y : 1;
+      root.scale.setScalar(scale);
+      root.position.set(-center.x * scale, -box.min.y * scale, -center.z * scale);
+
+      let tris = 0;
+      const toOutline = [];
+      root.traverse(obj => {
+        if (obj.isMesh && !obj.userData.isOutline) {
+          const g = obj.geometry;
+          tris += (g.index ? g.index.count : g.attributes.position.count) / 3;
+          g.computeBoundingBox();
+          const toonMat = createBlueFormToonMaterial(g.boundingBox.clone());
+          modelMeshes.push({ mesh: obj, origMat: obj.material, toonMat });
+          toOutline.push(obj);
+        }
+      });
+
+      // Attach bold comic ink outline meshes
+      toOutline.forEach(src => {
+        if (!src.geometry.attributes.normal) src.geometry.computeVertexNormals();
+        const bSize = new THREE.Vector3();
+        src.geometry.boundingBox.getSize(bSize);
+        const thickness = bSize.y * 0.0032;
+        const outlineMesh = new THREE.Mesh(src.geometry, createOutlineMaterial(thickness));
+        outlineMesh.userData.isOutline = true;
+        outlineMesh.position.copy(src.position);
+        outlineMesh.rotation.copy(src.rotation);
+        outlineMesh.scale.copy(src.scale);
+        if (src.parent) src.parent.add(outlineMesh);
+        outlineMeshes.push(outlineMesh);
+      });
+
+      applyAppearance();
+
+      const wrapper = new THREE.Group();
+      wrapper.add(root);
+      currentRoot = wrapper;
+      scene.add(wrapper);
+
+      // Handle animations if a rigged Mixamo GLB is loaded
+      if (gltf.animations && gltf.animations.length > 0) {
+        mixer = new THREE.AnimationMixer(root);
+        clipSelect.innerHTML = '';
+        gltf.animations.forEach((clip, idx) => {
+          const act = mixer.clipAction(clip);
+          actions.push(act);
+          const opt = document.createElement('option');
+          opt.value = idx;
+          opt.textContent = clip.name || `Animation ${idx + 1}`;
+          clipSelect.appendChild(opt);
+        });
+        actions[0].play();
+        clipSection.classList.remove('hidden');
+        statusEl.textContent = `✓ ${label} · ${Math.round(tris).toLocaleString()} tris · ${gltf.animations.length} animation(s)`;
+      } else {
+        clipSection.classList.add('hidden');
+        statusEl.textContent = `✓ ${label} · ${Math.round(tris).toLocaleString()} tris (static mesh — camera & scan FX active)`;
+      }
+      state.time = 0;
+    }
+
+    function loadUrl(url, label) {
+      statusEl.textContent = `Loading ${label}…`;
+      loader.load(
+        url,
+        gltf => normalizeAndSetModel(gltf, label),
+        prog => {
+          if (prog.total) {
+            const pct = Math.round((prog.loaded / prog.total) * 100);
+            statusEl.textContent = `Loading ${label}… ${pct}%`;
+          }
+        },
+        () => {
+          statusEl.textContent = `Could not auto-load ${label}. Tap "Load GLB" to pick 1000512963.glb directly.`;
+        }
+      );
+    }
+
+    // Try auto-loading the Hunyuan3D copy first
+    loadUrl('../models/blue_form_hunyuan3d.glb', 'blue_form_hunyuan3d.glb');
+
+    // UI wiring
+    document.getElementById('presetGrid').addEventListener('click', e => {
+      const btn = e.target.closest('button[data-preset]');
+      if (!btn) return;
+      document.querySelectorAll('#presetGrid button').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      state.preset = btn.dataset.preset;
+      state.time = 0;
+      document.getElementById('inpCallout').value = PRESETS[state.preset].label;
+    });
+
+    function bindToggle(id, key, onChange) {
+      const el = document.getElementById(id);
+      el.addEventListener('click', () => {
+        state[key] = !state[key];
+        el.classList.toggle('active', state[key]);
+        if (onChange) onChange(state[key]);
+      });
+    }
+    bindToggle('tglToon', 'toon', applyAppearance);
+    bindToggle('tglOutline', 'outline', applyAppearance);
+    bindToggle('tglScanner', 'scanner');
+    bindToggle('tglGlow', 'glow');
+    bindToggle('tglText', 'text');
+    bindToggle('tglParticles', 'particles', v => particles.visible = v);
+    bindToggle('tglWatermark', 'watermark');
+    bindToggle('tglWire', 'wireframe', applyAppearance);
+
+    clipSelect.addEventListener('change', () => {
+      const idx = Number(clipSelect.value);
+      actions.forEach((a, i) => {
+        if (i === idx) a.reset().play();
+        else a.stop();
+      });
+    });
+
+    document.getElementById('btnPlayPause').addEventListener('click', e => {
+      state.playing = !state.playing;
+      e.target.textContent = state.playing ? 'Pause' : 'Play';
+    });
+
+    document.getElementById('btnLoadHunyuan').addEventListener('click', () => {
+      document.getElementById('btnLoadHunyuan').classList.add('active');
+      document.getElementById('btnLoadBase').classList.remove('active');
+      loadUrl('../models/blue_form_hunyuan3d.glb', 'blue_form_hunyuan3d.glb');
+    });
+    document.getElementById('btnLoadBase').addEventListener('click', () => {
+      document.getElementById('btnLoadBase').classList.add('active');
+      document.getElementById('btnLoadHunyuan').classList.remove('active');
+      loadUrl('../models/blue_form_character.glb', 'blue_form_character.glb');
+    });
+    document.getElementById('fileInput').addEventListener('change', e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const url = URL.createObjectURL(file);
+      statusEl.textContent = `Loading ${file.name}…`;
+      loader.load(url, gltf => {
+        normalizeAndSetModel(gltf, file.name);
+        URL.revokeObjectURL(url);
+      }, undefined, () => {
+        statusEl.textContent = `Failed to read ${file.name}. Make sure it is a valid .glb/.gltf file.`;
+        URL.revokeObjectURL(url);
+      });
+    });
+
+    // Touch / drag to rotate model horizontally
+    let dragging = false, lastX = 0;
+    outputCanvas.addEventListener('pointerdown', e => { dragging = true; lastX = e.clientX; });
+    window.addEventListener('pointerup', () => dragging = false);
+    window.addEventListener('pointermove', e => {
+      if (!dragging) return;
+      state.userYawOffset += (e.clientX - lastX) * 0.012;
+      lastX = e.clientX;
+    });
+
+    // Recording (9:16 WebM/MP4 via MediaRecorder)
+    let recorder = null;
+    let recChunks = [];
+    let recTimeout = null;
+    let recStart = 0;
+    const recBadge = document.getElementById('recBadge');
+    const recTimer = document.getElementById('recTimer');
+    const downloadArea = document.getElementById('downloadArea');
+
+    function startRecording(seconds) {
+      if (recorder && recorder.state === 'recording') {
+        recorder.stop();
+        return;
+      }
+      if (!outputCanvas.captureStream || typeof MediaRecorder === 'undefined') {
+        statusEl.textContent = 'Video recording is not supported in this webview. Open studio/index.html in Chrome to record 9:16 video.';
+        return;
+      }
+      const mimeTypes = [
+        'video/webm;codecs=vp9',
+        'video/webm;codecs=vp8',
+        'video/webm',
+        'video/mp4'
+      ];
+      const chosen = mimeTypes.find(m => MediaRecorder.isTypeSupported(m)) || '';
+      const stream = outputCanvas.captureStream(30);
+      recChunks = [];
+      try {
+        recorder = chosen ? new MediaRecorder(stream, { mimeType: chosen, videoBitsPerSecond: 4_500_000 }) : new MediaRecorder(stream);
+      } catch (err) {
+        statusEl.textContent = 'Could not start recorder: ' + err.message;
+        return;
+      }
+
+      state.time = 0;
+      state.playing = true;
+      document.getElementById('btnPlayPause').textContent = 'Pause';
+      downloadArea.innerHTML = '';
+
+      recorder.ondataavailable = e => { if (e.data && e.data.size > 0) recChunks.push(e.data); };
+      recorder.onstop = () => {
+        clearTimeout(recTimeout);
+        recBadge.classList.remove('active');
+        const ext = (recorder.mimeType || '').includes('mp4') ? 'mp4' : 'webm';
+        const blob = new Blob(recChunks, { type: recorder.mimeType || 'video/webm' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `blue-form-${state.preset}-${seconds}s.${ext}`;
+        link.textContent = `⬇ Download ${seconds}s Video (.${ext}, ${(blob.size / 1024 / 1024).toFixed(1)} MB)`;
+        link.className = 'btn active';
+        link.style.display = 'block';
+        link.style.textDecoration = 'none';
+        downloadArea.innerHTML = '';
+        downloadArea.appendChild(link);
+        statusEl.textContent = `✓ Recorded ${seconds}s 9:16 clip ready to download!`;
+      };
+
+      recorder.start();
+      recStart = performance.now();
+      recBadge.classList.add('active');
+      statusEl.textContent = `Recording ${seconds}s 9:16 animation…`;
+      recTimeout = setTimeout(() => {
+        if (recorder && recorder.state === 'recording') recorder.stop();
+      }, seconds * 1000);
+    }
+
+    document.getElementById('btnRecord5').addEventListener('click', () => startRecording(5));
+    document.getElementById('btnRecord10').addEventListener('click', () => startRecording(10));
+
+    // Helper: rounded rect
+    function roundRect(c, x, y, w, h, r) {
+      c.beginPath();
+      c.moveTo(x + r, y);
+      c.arcTo(x + w, y, x + w, y + h, r);
+      c.arcTo(x + w, y + h, x, y + h, r);
+      c.arcTo(x, y + h, x, y, r);
+      c.arcTo(x, y, x + w, y, r);
+      c.closePath();
+    }
+
+    function wrapText(c, text, x, y, maxWidth, lineHeight) {
+      const words = text.trim().split(/\s+/);
+      let line = '';
+      const lines = [];
+      for (const word of words) {
+        const test = line ? line + ' ' + word : word;
+        if (c.measureText(test).width > maxWidth && line) {
+          lines.push(line);
+          line = word;
+        } else {
+          line = test;
+        }
+      }
+      if (line) lines.push(line);
+      lines.forEach((ln, i) => c.fillText(ln, x, y + i * lineHeight));
+      return lines.length;
+    }
+
+    // 2D composited frame (Background + 3D + HUD overlays)
+    function drawComposite(t) {
+      // 1. Deep Blue Form Science backdrop gradient
+      const bg = ctx.createRadialGradient(OUT_W * 0.5, OUT_H * 0.42, 40, OUT_W * 0.5, OUT_H * 0.45, OUT_H * 0.65);
+      bg.addColorStop(0, '#102a54');
+      bg.addColorStop(0.42, '#08152d');
+      bg.addColorStop(1, '#030710');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, OUT_W, OUT_H);
+
+      // Subtle glowing halo behind character
+      const halo = ctx.createRadialGradient(OUT_W * 0.5, OUT_H * 0.46, 10, OUT_W * 0.5, OUT_H * 0.46, 300);
+      halo.addColorStop(0, 'rgba(0, 185, 255, 0.24)');
+      halo.addColorStop(0.5, 'rgba(27, 111, 232, 0.08)');
+      halo.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = halo;
+      ctx.fillRect(0, 0, OUT_W, OUT_H);
+
+      // Subtle vertical sci-fi accent lines
+      ctx.strokeStyle = 'rgba(0, 217, 255, 0.06)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(42, 40); ctx.lineTo(42, OUT_H - 40);
+      ctx.moveTo(OUT_W - 42, 40); ctx.lineTo(OUT_W - 42, OUT_H - 40);
+      ctx.stroke();
+
+      // 2. Blit Three.js render
+      ctx.drawImage(glCanvas, 0, 0, OUT_W, OUT_H);
+
+      // 3. Callout line projecting from 3D muscle glow point
+      if (state.glow && glowGroup.visible) {
+        const p = glowGroup.position.clone().project(camera);
+        if (p.z > -1 && p.z < 1) {
+          const sx = (p.x * 0.5 + 0.5) * OUT_W;
+          const sy = (-p.y * 0.5 + 0.5) * OUT_H;
+          const label = document.getElementById('inpCallout').value.trim();
+          if (label) {
+            const side = sx > OUT_W * 0.52 ? -1 : 1;
+            const lx = Math.max(70, Math.min(OUT_W - 230, sx + side * 120));
+            const ly = Math.max(290, Math.min(OUT_H - 290, sy - 65));
+
+            ctx.save();
+            ctx.strokeStyle = '#00e5ff';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(sx, sy);
+            ctx.lineTo(sx + side * 42, ly + 18);
+            ctx.lineTo(lx + (side < 0 ? 180 : 0), ly + 18);
+            ctx.stroke();
+
+            ctx.fillStyle = '#00f0ff';
+            ctx.beginPath();
+            ctx.arc(sx, sy, 6, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.font = '800 18px system-ui, -apple-system, sans-serif';
+            const tw = Math.min(220, ctx.measureText(label).width + 26);
+            roundRect(ctx, lx, ly, tw, 36, 10);
+            ctx.fillStyle = 'rgba(5, 16, 36, 0.85)';
+            ctx.fill();
+            ctx.strokeStyle = '#00e0ff';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            ctx.fillStyle = '#e9f7ff';
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(label, lx + 13, ly + 18);
+            ctx.restore();
+          }
+        }
+      }
+
+      // 4. Shorts Headline & Sub-caption
+      if (state.text) {
+        const hook = document.getElementById('inpHook').value.trim();
+        const sub = document.getElementById('inpSub').value.trim();
+
+        if (hook) {
+          ctx.save();
+          // Pill tag
+          roundRect(ctx, OUT_W / 2 - 96, 66, 192, 34, 17);
+          ctx.fillStyle = 'rgba(0, 196, 255, 0.16)';
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(0, 224, 255, 0.55)';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+          ctx.font = '800 15px system-ui, -apple-system, sans-serif';
+          ctx.fillStyle = '#7ceeff';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('BLUE FORM SCIENCE', OUT_W / 2, 83);
+
+          // Main hook
+          ctx.font = '900 44px system-ui, -apple-system, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'top';
+          ctx.shadowColor = 'rgba(0, 145, 255, 0.65)';
+          ctx.shadowBlur = 18;
+          ctx.fillStyle = '#ffffff';
+          wrapText(ctx, hook, OUT_W / 2, 118, OUT_W - 88, 52);
+          ctx.restore();
+        }
+
+        if (sub) {
+          ctx.save();
+          roundRect(ctx, 52, OUT_H - 196, OUT_W - 104, 88, 18);
+          ctx.fillStyle = 'rgba(6, 16, 36, 0.78)';
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(72, 170, 255, 0.35)';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+
+          ctx.font = '700 26px system-ui, -apple-system, sans-serif';
+          ctx.fillStyle = '#d9edff';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          wrapText(ctx, sub, OUT_W / 2, OUT_H - 166, OUT_W - 150, 32);
+          ctx.restore();
+        }
+      }
+
+      // 5. Channel Watermark
+      if (state.watermark) {
+        ctx.save();
+        ctx.font = '700 20px system-ui, -apple-system, sans-serif';
+        ctx.fillStyle = 'rgba(150, 212, 255, 0.72)';
+        ctx.textAlign = 'center';
+        ctx.fillText('@BlueFormScience', OUT_W / 2, OUT_H - 54);
+        ctx.restore();
+      }
+    }
+
+    // Main animation loop
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      if (state.playing) state.time += dt;
+
+      const t = state.time;
+      const preset = PRESETS[state.preset];
+      preset.update(t, camera, targetVec);
+      camera.lookAt(targetVec);
+
+      // Gentle float/breathing motion for static model (skipped if rigged mixer active)
+      if (currentRoot) {
+        currentRoot.rotation.y = state.userYawOffset;
+        if (!mixer) {
+          currentRoot.position.y = Math.sin(t * 2.1) * 0.012;
+        }
+      }
+
+      if (mixer && state.playing) {
+        mixer.update(dt);
+      }
+
+      // Scanner sweep
+      scanRing.visible = state.scanner;
+      if (state.scanner) {
+        const sy = 0.06 + (0.5 + 0.5 * Math.sin(t * 1.45)) * 1.72;
+        scanRing.position.y = sy;
+      }
+
+      // Muscle glow pulse
+      glowGroup.visible = state.glow;
+      if (state.glow) {
+        glowGroup.position.copy(preset.glowPos);
+        const rotY = state.userYawOffset;
+        glowGroup.position.applyAxisAngle(new THREE.Vector3(0, 1, 0), rotY);
+        glowGroup.lookAt(camera.position);
+        const pulse = 1 + Math.sin(t * 5.2) * 0.16;
+        glowRing.scale.setScalar(pulse);
+        glowCore.scale.setScalar(0.9 + Math.sin(t * 5.2) * 0.25);
+      }
+
+      // Particle drift
+      if (state.particles) {
+        const pos = pGeo.attributes.position.array;
+        for (let i = 0; i < pCount; i++) {
+          pos[i * 3 + 1] += pSpeed[i] * dt;
+          if (pos[i * 3 + 1] > 2.4) pos[i * 3 + 1] = 0.05;
+        }
+        pGeo.attributes.position.needsUpdate = true;
+        particles.rotation.y = t * 0.06;
+      }
+
+      // Rotating stage rings
+      ring1.rotation.z = t * 0.25;
+      ring2.rotation.z = -t * 0.15;
+
+      if (recorder && recorder.state === 'recording') {
+        const elapsed = (performance.now() - recStart) / 1000;
+        recTimer.textContent = `REC ${elapsed.toFixed(1)}s`;
+      }
+
+      renderer.render(scene, camera);
+      drawComposite(t);
+    }
+
+    animate();
+  </script>
+</body>
+</html>

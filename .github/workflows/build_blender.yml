@@ -1,0 +1,41 @@
+name: Build Blue Form Blender Model
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "models/blue_form_hunyuan3d.glb"
+      - "scripts/build_blue_form_blender.py"
+      - ".github/workflows/build_blender.yml"
+
+jobs:
+  build-blender:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Blender (headless)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender xvfb
+
+      - name: Build colored .blend, .glb, and render hero PNG
+        run: |
+          xvfb-run -a blender --background --python scripts/build_blue_form_blender.py -- \
+            --input models/blue_form_hunyuan3d.glb \
+            --style toon \
+            --outline \
+            --no-rig \
+            --render \
+            --out models/blue_form_hunyuan3d.blend \
+            --export-glb models/blue_form_hunyuan3d_colored.glb
+
+      - name: Upload Blender & GLB Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: blue-form-3d-colored
+          path: |
+            models/blue_form_hunyuan3d.blend
+            models/blue_form_hunyuan3d_colored.glb
+            renders/hero.png
