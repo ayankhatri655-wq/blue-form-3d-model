@@ -1,10 +1,20 @@
 # Blue Form Science — 3D Character Model
 
-Procedural 3D model and Blender build pipeline for the **Blue Form Science** (`@BlueFormScience`) character turnaround sheet.
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/ayankhatri655-wq/blue-form-3d-model/blob/main/notebooks/colab_blue_form_3d.ipynb)
+
+High-detail **Hunyuan3D-2 Google Colab notebook** + Blender build/rig pipeline (and lightweight procedural fallback mesh) for the **Blue Form Science** (`@BlueFormScience`) character.
+
+## Generate the High-Detail Sculpted 3D Model (Recommended)
+
+Click the **Open in Colab** badge above, switch to **Runtime → Change runtime type → T4 GPU**, and run all cells. It automatically pulls `refs/front.jpg`, removes the cream background, generates a high-detail sculpted 3D mesh with **Tencent/Hunyuan3D-2**, and downloads `blue_form_hunyuan3d.glb` + `.obj`.
 
 ## Preview
 
 ![4-view render preview](refs/preview_4view.png)
+
+### Clean Front Input (`refs/front.jpg`)
+
+![Clean front input](refs/front.jpg)
 
 ### Reference Turnaround
 
