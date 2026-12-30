@@ -48,6 +48,45 @@ jobs:
             --samples 24 \
             --render
 
+      - name: Export clean skeleton-free GLB and OBJ (for Mixamo / AccuRIG / static use)
+        run: |
+          /tmp/blender/blender --background blue_form_out/blue_form_belt_rigged.blend --python-expr "
+          import bpy, os
+          for o in list(bpy.data.objects):
+              if o.type == 'ARMATURE':
+                  bpy.data.objects.remove(o, do_unlink=True)
+          meshes = [o for o in bpy.data.objects if o.type == 'MESH']
+          for o in meshes:
+              o.parent = None
+              for m in list(o.modifiers):
+                  if m.type == 'ARMATURE':
+                      o.modifiers.remove(m)
+              o.vertex_groups.clear()
+          bpy.ops.object.select_all(action='DESELECT')
+          for o in meshes:
+              o.select_set(True)
+          bpy.context.view_layer.objects.active = meshes[0]
+          bpy.ops.export_scene.gltf(
+              filepath='blue_form_out/blue_form_belt_no_skeleton.glb',
+              use_selection=True,
+              export_format='GLB',
+              export_yup=True,
+              export_texcoords=True,
+              export_normals=True,
+              export_materials='EXPORT',
+              export_skins=False,
+          )
+          bpy.ops.wm.obj_export(
+              filepath='blue_form_out/blue_form_belt_no_skeleton.obj',
+              export_selected_objects=True,
+              export_materials=True,
+              export_uv=True,
+              export_normals=True,
+              path_mode='COPY',
+          )
+          print('Exported skeleton-free GLB & OBJ successfully!')
+          "
+
       - name: Composite X-Ray skeleton overlay & zip bundle
         run: |
           python3 -c "
@@ -71,5 +110,8 @@ jobs:
             blue_form_out/blue_form_belt_rigged.blend
             blue_form_out/blue_form_belt_rigged.glb
             blue_form_out/blue_form_belt_rigged.fbx
+            blue_form_out/blue_form_belt_no_skeleton.glb
+            blue_form_out/blue_form_belt_no_skeleton.obj
+            blue_form_out/blue_form_belt_no_skeleton.mtl
             blue_form_out/rig_audit.json
             blue_form_out/renders/*.png
