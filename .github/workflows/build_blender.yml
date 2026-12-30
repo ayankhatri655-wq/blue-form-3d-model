@@ -18,11 +18,11 @@ jobs:
       - name: Install Blender (headless)
         run: |
           sudo apt-get update
-          sudo apt-get install -y blender xvfb
+          sudo apt-get install -y blender xvfb python3-numpy
 
       - name: Build colored .blend, .glb, and render hero PNG
         run: |
-          xvfb-run -a blender --background --python scripts/build_blue_form_blender.py -- \
+          xvfb-run -a blender --background --python-exit-code 1 --python scripts/build_blue_form_blender.py -- \
             --input models/blue_form_hunyuan3d.glb \
             --style toon \
             --outline \
@@ -35,6 +35,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: blue-form-3d-colored
+          if-no-files-found: error
           path: |
             models/blue_form_hunyuan3d.blend
             models/blue_form_hunyuan3d_colored.glb
