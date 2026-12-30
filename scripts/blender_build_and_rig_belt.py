@@ -664,12 +664,11 @@ def unwrap_and_bake_textures(obj, landmarks, tex_dir, out_dir, tex_size=2048, sk
         nt.links.new(fac_socket, fac_in)
         nt.links.new(a_socket, rgba_ins[0])
         nt.links.new(b_socket, rgba_ins[1])
-        m._rgba_out = rgba_out
-        return m
+        return rgba_out
 
     # Back albedo mixes strap strictly on central torso, body-only on arms!
     mix_back_alb = make_mix(torso_mask.outputs["Result"], tex_b_alb_body.outputs["Color"], tex_b_alb_strap.outputs["Color"], (180, 120))
-    mix_alb = make_mix(fb_map.outputs["Result"], tex_f_alb.outputs["Color"], mix_back_alb._rgba_out, (460, 260))
+    mix_alb = make_mix(fb_map.outputs["Result"], tex_f_alb.outputs["Color"], mix_back_alb, (460, 260))
 
     # For ORM: default body matte on arms; allow front/back metallic only on torso
     body_orm = nt.nodes.new("ShaderNodeCombineColor")
@@ -679,21 +678,21 @@ def unwrap_and_bake_textures(obj, landmarks, tex_dir, out_dir, tex_size=2048, sk
     body_orm.inputs["Blue"].default_value = 0.02
 
     mix_orm_fb = make_mix(fb_map.outputs["Result"], tex_f_orm.outputs["Color"], tex_b_orm.outputs["Color"], (180, -220))
-    mix_orm = make_mix(torso_mask.outputs["Result"], body_orm.outputs["Color"], mix_orm_fb._rgba_out, (460, -220))
+    mix_orm = make_mix(torso_mask.outputs["Result"], body_orm.outputs["Color"], mix_orm_fb, (460, -220))
 
     # For emission: black outside torso, blend front/back glow on torso
     black_node = nt.nodes.new("ShaderNodeRGB")
     black_node.location = (180, -700)
     black_node.outputs["Color"].default_value = (0.0, 0.0, 0.0, 1.0)
     mix_emi_fb = make_mix(fb_map.outputs["Result"], tex_f_emi.outputs["Color"], tex_b_emi.outputs["Color"], (180, -860))
-    mix_emi = make_mix(torso_mask.outputs["Result"], black_node.outputs["Color"], mix_emi_fb._rgba_out, (460, -800))
+    mix_emi = make_mix(torso_mask.outputs["Result"], black_node.outputs["Color"], mix_emi_fb, (460, -800))
 
     # For bump: mid-gray (0.5) on back/arms, front relief on front torso
     gray_node = nt.nodes.new("ShaderNodeRGB")
     gray_node.location = (180, -1120)
     gray_node.outputs["Color"].default_value = (0.5, 0.5, 0.5, 1.0)
     mix_bmp_fb = make_mix(fb_map.outputs["Result"], tex_f_bmp.outputs["Color"], gray_node.outputs["Color"], (180, -1240))
-    mix_bmp = make_mix(torso_mask.outputs["Result"], gray_node.outputs["Color"], mix_bmp_fb._rgba_out, (460, -1200))
+    mix_bmp = make_mix(torso_mask.outputs["Result"], gray_node.outputs["Color"], mix_bmp_fb, (460, -1200))
 
     # Target image node for Cycles baking (switched per channel)
     bake_node = nt.nodes.new("ShaderNodeTexImage")
@@ -711,10 +710,10 @@ def unwrap_and_bake_textures(obj, landmarks, tex_dir, out_dir, tex_size=2048, sk
     scene.render.bake.use_selected_to_active = False
 
     channels = [
-        ("albedo", mix_alb._rgba_out, albedo_path, "sRGB"),
-        ("orm", mix_orm._rgba_out, orm_path, "Non-Color"),
-        ("emission", mix_emi._rgba_out, emissive_path, "sRGB"),
-        ("bump", mix_bmp._rgba_out, bump_path, "Non-Color"),
+        ("albedo", mix_alb, albedo_path, "sRGB"),
+        ("orm", mix_orm, orm_path, "Non-Color"),
+        ("emission", mix_emi, emissive_path, "sRGB"),
+        ("bump", mix_bmp, bump_path, "Non-Color"),
     ]
 
     for ch_name, src_socket, save_path, cspace in channels:
