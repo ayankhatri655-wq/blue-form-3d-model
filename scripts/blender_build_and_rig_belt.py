@@ -670,7 +670,89 @@ def unwrap_and_bake_textures(obj, landmarks, tex_dir, out_dir, tex_size=2048, sk
 
     # Back albedo mixes strap strictly on central torso, body-only on arms!
     mix_back_alb = make_mix(torso_mask.outputs["Result"], tex_b_alb_body.outputs["Color"], tex_b_alb_strap.outputs["Color"], (180, 120))
-    mix_alb = make_mix(fb_map.outputs["Result"], tex_f_alb.outputs["Color"], mix_back_alb, (460, 260))
+    mix_alb_fb = make_mix(fb_map.outputs["Result"], tex_f_alb.outputs["Color"], mix_back_alb, (460, 260))
+
+    # Clean solid side-profile fallback color (eliminates ALL black stripes & smeared edge pixels where |n.y| is small!)
+    def srgb_hex_lin(h):
+        h = h.lstrip("#")
+        def c(v):
+            return v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4
+        return (c(int(h[0:2], 16) / 255.0), c(int(h[2:4], 16) / 255.0), c(int(h[4:6], 16) / 255.0), 1.0)
+
+    def make_band_mask(val_sock, lo, hi, loc):
+        g1 = nt.nodes.new("ShaderNodeMapRange")
+        g1.location = (loc[0], loc[1] + 80)
+        g1.clamp = True
+        g1.inputs["From Min"].default_value = lo - 0.004
+        g1.inputs["From Max"].default_value = lo + 0.004
+        g1.inputs["To Min"].default_value = 0.0
+        g1.inputs["To Max"].default_value = 1.0
+        nt.links.new(val_sock, g1.inputs["Value"])
+        g2 = nt.nodes.new("ShaderNodeMapRange")
+        g2.location = (loc[0], loc[1] - 80)
+        g2.clamp = True
+        g2.inputs["From Min"].default_value = hi - 0.004
+        g2.inputs["From Max"].default_value = hi + 0.004
+        g2.inputs["To Min"].default_value = 1.0
+        g2.inputs["To Max"].default_value = 0.0
+        nt.links.new(val_sock, g2.inputs["Value"])
+        mul = nt.nodes.new("ShaderNodeMath")
+        mul.operation = "MULTIPLY"
+        mul.location = (loc[0] + 180, loc[1])
+        nt.links.new(g1.outputs["Result"], mul.inputs[0])
+        nt.links.new(g2.outputs["Result"], mul.inputs[1])
+        return mul.outputs["Value"]
+
+    abs_ny = nt.nodes.new("ShaderNodeMath")
+    abs_ny.operation = "ABSOLUTE"
+    abs_ny.location = (180, 520)
+    nt.links.new(sep_nrm.outputs["Y"], abs_ny.inputs[0])
+
+    side_fac = nt.nodes.new("ShaderNodeMapRange")
+    side_fac.location = (360, 520)
+    side_fac.clamp = True
+    side_fac.interpolation_type = "SMOOTHSTEP"
+    side_fac.inputs["From Min"].default_value = 0.14
+    side_fac.inputs["From Max"].default_value = 0.44
+    side_fac.inputs["To Min"].default_value = 1.0
+    side_fac.inputs["To Max"].default_value = 0.0
+    nt.links.new(abs_ny.outputs["Value"], side_fac.inputs["Value"])
+
+    skin_rgb = nt.nodes.new("ShaderNodeRGB")
+    skin_rgb.location = (180, 740)
+    skin_rgb.outputs["Color"].default_value = srgb_hex_lin("#1B6FE8")
+    shorts_rgb = nt.nodes.new("ShaderNodeRGB")
+    shorts_rgb.location = (180, 880)
+    shorts_rgb.outputs["Color"].default_value = srgb_hex_lin("#4E5259")
+    wrap_rgb = nt.nodes.new("ShaderNodeRGB")
+    wrap_rgb.location = (180, 1020)
+    wrap_rgb.outputs["Color"].default_value = srgb_hex_lin("#40444B")
+
+    # Region masks in normalized Z [0..1]
+    shorts_z = make_band_mask(map_v.outputs["Result"], 0.258, 0.548, (-180, 860))
+    shorts_m = nt.nodes.new("ShaderNodeMath")
+    shorts_m.operation = "MULTIPLY"
+    shorts_m.location = (10, 860)
+    nt.links.new(shorts_z, shorts_m.inputs[0])
+    nt.links.new(torso_mask.outputs["Result"], shorts_m.inputs[1])
+
+    inv_torso = nt.nodes.new("ShaderNodeMath")
+    inv_torso.operation = "SUBTRACT"
+    inv_torso.location = (-180, 1080)
+    inv_torso.inputs[0].default_value = 1.0
+    nt.links.new(torso_mask.outputs["Result"], inv_torso.inputs[1])
+
+    wrap_z = make_band_mask(map_v.outputs["Result"], 0.452, 0.506, (-180, 1220))
+    wrap_m = nt.nodes.new("ShaderNodeMath")
+    wrap_m.operation = "MULTIPLY"
+    wrap_m.location = (10, 1180)
+    nt.links.new(wrap_z, wrap_m.inputs[0])
+    nt.links.new(inv_torso.outputs["Value"], wrap_m.inputs[1])
+
+    side_skin_shorts = make_mix(shorts_m.outputs["Value"], skin_rgb.outputs["Color"], shorts_rgb.outputs["Color"], (380, 840))
+    clean_side_col = make_mix(wrap_m.outputs["Value"], side_skin_shorts, wrap_rgb.outputs["Color"], (540, 840))
+
+    mix_alb = make_mix(side_fac.outputs["Result"], mix_alb_fb, clean_side_col, (660, 320))
 
     # For ORM: default body matte on arms; allow front/back metallic only on torso
     body_orm = nt.nodes.new("ShaderNodeCombineColor")

@@ -83,7 +83,7 @@ def main():
     crop_rgb = f_rgb[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
     crop_m = f_mask[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
     ch, cw, _ = crop_rgb.shape
-    front_albedo = strip_outer_ink_for_bleed(crop_rgb, crop_m, band_px=14, dark_lum=68.0)
+    front_albedo = strip_outer_ink_for_bleed(crop_rgb, crop_m, band_px=20, dark_lum=88.0)
 
     cr = front_albedo[:, :, 0].astype(np.float32)
     cg = front_albedo[:, :, 1].astype(np.float32)
@@ -145,7 +145,7 @@ def main():
     bm_ys, bm_xs = np.where(bm)
     b_crop_rgb = sub[bm_ys.min():bm_ys.max() + 1, bm_xs.min():bm_xs.max() + 1]
     b_crop_m = bm[bm_ys.min():bm_ys.max() + 1, bm_xs.min():bm_xs.max() + 1]
-    back_bleed = strip_outer_ink_for_bleed(b_crop_rgb, b_crop_m, band_px=14, dark_lum=68.0)
+    back_bleed = strip_outer_ink_for_bleed(b_crop_rgb, b_crop_m, band_px=20, dark_lum=88.0)
     back_body = np.array(Image.fromarray(back_bleed, "RGB").resize((cw, ch), Image.LANCZOS), dtype=np.uint8)
 
     back_orm = np.zeros((ch, cw, 3), dtype=np.uint8)
